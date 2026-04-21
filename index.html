@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ListingOCR-IntelPipeline · Corsearch Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --fg: #000000;
+    --bg-inv: #000000;
+    --fg-inv: #ffffff;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.55;
+    font-size: 14px;
+    letter-spacing: -0.003em;
+  }
+
+  /* ============================================================
+     ANIMATIONS — subtle, not flashy
+     ============================================================ */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeInScale { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+  @keyframes slideRight { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  @keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fillBar { from { width: 0; } }
+
+  /* ============================================================
+     HEADER  —  black bg, white text
+     ============================================================ */
+  header {
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--fg-inv);
+    animation: fadeIn 0.4s ease;
+  }
+  header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  header p {
+    font-size: 13px;
+    opacity: 0.65;
+    margin-top: 6px;
+    font-weight: 400;
+  }
+  .tag {
+    display: inline-block;
+    background: var(--fg-inv);
+    color: var(--bg-inv);
+    padding: 3px 9px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-left: 10px;
+    vertical-align: middle;
+    font-family: var(--mono);
+  }
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--fg-inv);
+    border-radius: 50%;
+    margin-right: 7px;
+    animation: pulse 1.6s ease-in-out infinite;
+    vertical-align: middle;
+  }
+
+  /* ============================================================
+     MAIN
+     ============================================================ */
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 32px 28px 60px;
+    animation: fadeIn 0.5s ease 0.05s both;
+  }
+
+  /* ============================================================
+     PROBLEM STATEMENT
+     ============================================================ */
+  .problem {
+    border: 1px solid var(--fg);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    background: var(--bg);
+  }
+  .problem h2 {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-family: var(--mono);
+  }
+  .problem p {
+    font-size: 14px;
+    margin-bottom: 10px;
+    line-height: 1.6;
+  }
+  .problem p:last-of-type { margin-bottom: 0; }
+  .problem strong { font-weight: 700; }
+  .problem code {
+    font-family: var(--mono);
+    background: var(--fg);
+    color: var(--bg);
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+
+  .how-to {
+    margin-top: 14px;
+    padding: 12px 16px;
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .how-to strong {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+    font-family: var(--mono);
+    margin-right: 6px;
+  }
+
+  /* ============================================================
+     STEP HEADERS
+     ============================================================ */
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 28px 0 6px;
+    animation: slideRight 0.4s ease;
+  }
+  .step-num {
+    background: var(--fg);
+    color: var(--bg);
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+    font-family: var(--mono);
+  }
+  .step-header h2 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .step-desc {
+    font-size: 13px;
+    margin-left: 42px;
+    margin-bottom: 14px;
+    opacity: 0.65;
+  }
+  .step-desc code {
+    font-family: var(--mono);
+    background: var(--fg);
+    color: var(--bg);
+    padding: 1px 6px;
+    font-size: 12px;
+    opacity: 1;
+  }
+
+  /* ============================================================
+     BUTTONS
+     ============================================================ */
+  button {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--fg);
+    padding: 9px 16px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: all 0.15s ease;
+    line-height: 1.2;
+  }
+  button:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.3; cursor: not-allowed; }
+  button.secondary { background: var(--bg); color: var(--fg); }
+  button.primary { background: var(--fg); color: var(--bg); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--bg); color: var(--fg); }
+  button.primary-big {
+    padding: 16px 28px;
+    font-size: 13px;
+    width: 100%;
+    margin-top: 16px;
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+  button.primary-big:hover:not(:disabled) { background: var(--bg); color: var(--fg); }
+
+  /* ============================================================
+     INPUTS
+     ============================================================ */
+  input[type="text"], input[type="search"] {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--fg);
+    padding: 11px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    transition: all 0.15s ease;
+    letter-spacing: -0.003em;
+  }
+  input[type="text"]:focus, input[type="search"]:focus {
+    outline: none;
+    box-shadow: inset 0 -2px 0 0 var(--fg);
+  }
+  input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--fg);
+    accent-color: var(--fg);
+    cursor: pointer;
+  }
+  input[type="file"] { display: none; }
+
+  /* ============================================================
+     GALLERY (Demo 1)
+     ============================================================ */
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    border: 1px solid var(--fg);
+    padding: 12px;
+    background: var(--bg);
+  }
+  .gallery-item {
+    border: 1px solid var(--fg);
+    padding: 8px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    text-align: center;
+    background: var(--bg);
+    animation: fadeIn 0.3s ease both;
+  }
+  .gallery-item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--fg);
+  }
+  .gallery-item.selected {
+    background: var(--fg);
+    color: var(--bg);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--fg);
+  }
+  .gallery-item img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    background: var(--bg);
+    display: block;
+  }
+  .gallery-item .title {
+    font-size: 11px;
+    margin-top: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+  }
+  .gallery-loading, .gallery-error {
+    grid-column: 1 / -1;
+    padding: 40px;
+    text-align: center;
+    font-size: 13px;
+  }
+
+  /* ============================================================
+     COMPARE PANEL (Demo 1)
+     ============================================================ */
+  .compare-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    border: 1px solid var(--fg);
+    padding: 16px;
+    background: var(--bg);
+  }
+  @media (max-width: 700px) { .compare-panel { grid-template-columns: 1fr; } }
+
+  .slot {
+    border: 1px solid var(--fg);
+    padding: 12px;
+    text-align: center;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+  }
+  .slot-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+  }
+  .slot-img-wrap {
+    width: 100%;
+    aspect-ratio: 1;
+    max-width: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    border: 1px dashed var(--fg);
+  }
+  .slot-img-wrap:has(img), .slot-img-wrap:has(canvas) { border-style: solid; }
+  .slot img, .slot canvas { max-width: 100%; max-height: 100%; }
+  .slot-empty { font-size: 13px; padding: 20px; opacity: 0.5; font-style: italic; }
+
+  /* ============================================================
+     TRANSFORM BAR (Demo 1)
+     ============================================================ */
+  .transform-bar {
+    margin-top: 14px;
+    padding: 14px 16px;
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    border: 1px solid var(--fg);
+  }
+  .transform-bar .label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+  }
+  .transform-bar button {
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    border: 1px solid var(--fg-inv);
+  }
+  .transform-bar button:hover:not(:disabled) { background: var(--fg-inv); color: var(--bg-inv); }
+  .transform-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ============================================================
+     ML CONTROLS (Demo 1)
+     ============================================================ */
+  .ml-controls {
+    border: 1px solid var(--fg);
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 13px;
+    flex-wrap: wrap;
+    background: var(--bg);
+  }
+  .ml-controls label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .ml-status {
+    font-size: 11px;
+    margin-left: auto;
+    font-family: var(--mono);
+    letter-spacing: 0.03em;
+    opacity: 0.7;
+  }
+  .ml-status.loading::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background: var(--fg);
+    margin-right: 6px;
+    animation: pulse 1s infinite;
+    vertical-align: middle;
+  }
+  .ml-status.ready::before {
+    content: '✓';
+    margin-right: 6px;
+    font-weight: 700;
+  }
+  .ml-status.error::before {
+    content: '✕';
+    margin-right: 6px;
+    font-weight: 700;
+  }
+
+  /* ============================================================
+     RESULTS + VERDICT
+     ============================================================ */
+  .results {
+    border: 1px solid var(--fg);
+    padding: 22px;
+    margin-top: 22px;
+    background: var(--bg);
+    animation: fadeIn 0.4s ease;
+  }
+  .results.hidden { display: none; }
+
+  .verdict {
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    font-weight: 600;
+    border: 1px solid var(--fg);
+    animation: fadeInScale 0.3s ease;
+    line-height: 1.4;
+  }
+  .verdict.match, .verdict.counterfeit {
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 17px;
+    font-weight: 700;
+    border: 2px solid var(--fg);
+    letter-spacing: -0.005em;
+  }
+  .verdict.partial, .verdict.suspicious {
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 16px;
+    font-weight: 600;
+    border: 2px solid var(--fg);
+  }
+  .verdict.no-match, .verdict.clean {
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 16px;
+    font-weight: 500;
+    border: 1px solid var(--fg);
+  }
+  .verdict-detail {
+    font-size: 12px;
+    font-weight: 400;
+    margin-top: 8px;
+    opacity: 0.8;
+    letter-spacing: 0;
+  }
+
+  /* ============================================================
+     METRICS
+     ============================================================ */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .metric {
+    padding: 14px 16px;
+    border: 1px solid var(--fg);
+    background: var(--bg);
+    animation: fadeIn 0.4s ease both;
+  }
+  .metric:nth-child(1) { animation-delay: 0s; }
+  .metric:nth-child(2) { animation-delay: 0.05s; }
+  .metric:nth-child(3) { animation-delay: 0.10s; }
+  .metric:nth-child(4) { animation-delay: 0.15s; }
+  .metric:nth-child(5) { animation-delay: 0.20s; }
+
+  .metric-name {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+  .metric-badge {
+    display: inline-block;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 9px;
+    padding: 2px 6px;
+    margin-left: 6px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    font-family: var(--mono);
+  }
+  .metric-value {
+    font-size: 26px;
+    font-weight: 800;
+    margin: 8px 0 4px;
+    font-family: var(--mono);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .metric-desc {
+    font-size: 12px;
+    opacity: 0.7;
+    line-height: 1.45;
+  }
+
+  /* ============================================================
+     BARS
+     ============================================================ */
+  .bar {
+    height: 6px;
+    border: 1px solid var(--fg);
+    margin-top: 10px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--fg);
+    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .bar-fill.high, .bar-fill.mid, .bar-fill.low { background: var(--fg); }
+
+  .hash-display {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    padding: 8px 10px;
+    word-break: break-all;
+    margin-top: 8px;
+    line-height: 1.6;
+    letter-spacing: 0.05em;
+  }
+
+  /* ============================================================
+     SEARCH BAR (Demo 2)
+     ============================================================ */
+  .search-bar {
+    border: 1px solid var(--fg);
+    padding: 18px;
+    margin-bottom: 14px;
+    background: var(--bg);
+  }
+  .search-bar label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+  }
+  .search-input-wrap { display: flex; gap: 8px; }
+  .search-input-wrap input { flex: 1; }
+
+  .example-queries {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .example-queries span {
+    font-size: 11px;
+    font-family: var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-right: 4px;
+  }
+
+  /* ============================================================
+     ANALYSIS / CONCEPT PILLS
+     ============================================================ */
+  .analysis {
+    border: 1px solid var(--fg);
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    display: none;
+    background: var(--bg);
+    animation: fadeIn 0.3s ease;
+  }
+  .analysis.show { display: block; }
+  .analysis h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+  }
+  .concepts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .concept-pill {
+    background: var(--fg);
+    color: var(--bg);
+    border: 1px solid var(--fg);
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--mono);
+    letter-spacing: 0.02em;
+  }
+  .concept-pill .weight { font-size: 10px; opacity: 0.7; margin-left: 4px; }
+
+  /* ============================================================
+     CATALOG STATUS
+     ============================================================ */
+  .catalog-status {
+    font-size: 12px;
+    margin-bottom: 14px;
+    text-align: center;
+    padding: 10px;
+    border: 1px solid var(--fg);
+    background: var(--bg);
+    font-family: var(--mono);
+    letter-spacing: 0.02em;
+  }
+  .catalog-status.ready { background: var(--bg-inv); color: var(--fg-inv); }
+  .catalog-status.error { background: var(--bg); color: var(--fg); border-style: dashed; border-width: 2px; }
+
+  .results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+  .results-header h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+  .results-count {
+    font-size: 12px;
+    font-family: var(--mono);
+    letter-spacing: 0.03em;
+  }
+  .results-count strong { font-weight: 700; }
+
+  /* ============================================================
+     LISTINGS GRID (Demo 2)
+     ============================================================ */
+  .listings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .listing {
+    border: 1px solid var(--fg);
+    padding: 14px;
+    position: relative;
+    background: var(--bg);
+    transition: all 0.2s ease;
+    animation: fadeIn 0.3s ease both;
+  }
+  .listing:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 0 var(--fg); }
+  .listing.high-match { border-width: 3px; }
+  .listing.med-match { border-width: 2px; }
+  .listing.low-match { border-width: 1px; opacity: 0.85; }
+
+  .listing-img-wrap {
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--bg);
+    border: 1px solid var(--fg);
+    overflow: hidden;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .listing-img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .listing-img-placeholder { font-size: 32px; opacity: 0.3; }
+
+  .listing-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 3px;
+    line-height: 1.35;
+    letter-spacing: -0.005em;
+  }
+  .listing-meta {
+    font-size: 11px;
+    margin-bottom: 6px;
+    font-family: var(--mono);
+    opacity: 0.65;
+    letter-spacing: 0.02em;
+  }
+  .listing-desc {
+    font-size: 11px;
+    margin-bottom: 10px;
+    line-height: 1.45;
+    max-height: 2.9em;
+    overflow: hidden;
+    opacity: 0.8;
+  }
+
+  .score-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .score-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    min-width: 60px;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+  .score-bar { flex: 1; height: 4px; border: 1px solid var(--fg); background: var(--bg); overflow: hidden; }
+  .score-fill { height: 100%; background: var(--fg); transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+  .score-value {
+    font-size: 10px;
+    font-weight: 700;
+    font-family: var(--mono);
+    min-width: 34px;
+    text-align: right;
+    letter-spacing: 0.02em;
+  }
+
+  .brand-flag {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-size: 9px;
+    padding: 3px 7px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    font-family: var(--mono);
+    text-transform: uppercase;
+  }
+  .brand-flag.hidden-brand { background: var(--fg); color: var(--bg); }
+  .brand-flag.explicit-brand { background: var(--bg); color: var(--fg); border: 1px solid var(--fg); }
+
+  /* ============================================================
+     SAMPLES + PANELS (Demo 3)
+     ============================================================ */
+  .samples-bar {
+    border: 1px solid var(--fg);
+    padding: 16px;
+    margin-bottom: 18px;
+    background: var(--bg);
+  }
+  .samples-bar h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 12px;
+    font-family: var(--mono);
+  }
+  .samples-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .sample-card {
+    border: 1px solid var(--fg);
+    padding: 8px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    text-align: center;
+    background: var(--bg);
+    animation: fadeIn 0.3s ease both;
+  }
+  .sample-card:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 0 var(--fg); }
+  .sample-card.selected {
+    background: var(--fg);
+    color: var(--bg);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--fg);
+  }
+  .sample-card canvas, .sample-card img {
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    display: block;
+    border: 1px solid var(--fg);
+  }
+  .sample-card.selected canvas, .sample-card.selected img { border-color: var(--bg); }
+  .sample-card .title { font-size: 11px; margin-top: 6px; font-weight: 600; letter-spacing: -0.005em; }
+  .sample-card .subtitle {
+    font-size: 9px;
+    font-family: var(--mono);
+    opacity: 0.5;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 2px;
+  }
+  .sample-card.selected .subtitle { opacity: 0.8; }
+  .samples-loading {
+    grid-column: 1/-1;
+    padding: 40px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .upload-hint {
+    margin-top: 12px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    opacity: 0.8;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } }
+
+  .panel {
+    border: 1px solid var(--fg);
+    padding: 16px;
+    background: var(--bg);
+  }
+  .panel h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 12px;
+    font-family: var(--mono);
+  }
+
+  .image-area {
+    border: 1px dashed var(--fg);
+    padding: 12px;
+    min-height: 240px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    background: var(--bg);
+  }
+  .image-area:has(img), .image-area:has(canvas) { border-style: solid; }
+  .image-area img, .image-area canvas { max-width: 100%; max-height: 360px; }
+  .image-area.empty { font-size: 13px; font-style: italic; opacity: 0.5; }
+
+  .status {
+    font-size: 11px;
+    padding: 10px 12px;
+    border: 1px solid var(--fg);
+    font-family: var(--mono);
+    min-height: 20px;
+    letter-spacing: 0.02em;
+    position: relative;
+    overflow: hidden;
+  }
+  .status.running {
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+  }
+  .status.running::after {
+    content: '▋';
+    animation: blink 1s step-end infinite;
+    margin-left: 4px;
+  }
+  .status.done { background: var(--bg); color: var(--fg); font-weight: 600; }
+  .status.done::before { content: '✓  '; }
+  .status.error { background: var(--bg); color: var(--fg); border-width: 2px; }
+  .status.error::before { content: '✕  '; }
+
+  .raw-text {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    padding: 12px;
+    max-height: 180px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.55;
+    letter-spacing: 0.01em;
+  }
+  .raw-text.empty { font-style: italic; opacity: 0.4; }
+
+  /* ============================================================
+     ENTITIES (Demo 3)
+     ============================================================ */
+  .entity-group { margin-bottom: 12px; }
+  .entity-group-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+  }
+  .entity-count {
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 9px;
+    padding: 1px 6px;
+    font-weight: 700;
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+  .entity-count.zero { background: var(--bg); color: var(--fg); border: 1px solid var(--fg); }
+  .entity-list { display: flex; gap: 5px; flex-wrap: wrap; }
+
+  .entity-pill {
+    display: inline-block;
+    padding: 3px 9px;
+    border: 1px solid var(--fg);
+    font-size: 11px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--mono);
+    letter-spacing: 0.01em;
+  }
+  .entity-pill.brand { background: var(--fg); color: var(--bg); font-weight: 700; }
+  .entity-pill.phone { }
+  .entity-pill.url { text-decoration: underline; }
+  .entity-pill.social { font-style: italic; }
+  .entity-pill.serial { font-weight: 500; }
+  .entity-pill.price { font-weight: 700; }
+  .entity-pill.discount { background: var(--fg); color: var(--bg); font-weight: 700; }
+  .entity-pill.empty {
+    border-style: dashed;
+    font-style: italic;
+    opacity: 0.4;
+    font-family: var(--font);
+  }
+
+  /* ============================================================
+     NETWORK PANEL (Demo 3)
+     ============================================================ */
+  .network {
+    margin-top: 22px;
+    border: 1px solid var(--fg);
+    padding: 18px;
+    background: var(--bg);
+    animation: fadeIn 0.3s ease;
+  }
+  .network h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+  }
+  .network p { font-size: 13px; margin-bottom: 14px; line-height: 1.55; }
+  .network-alert {
+    padding: 12px 16px;
+    background: var(--bg-inv);
+    color: var(--fg-inv);
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 12px;
+    letter-spacing: 0.01em;
+    font-family: var(--mono);
+  }
+  .network-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .network-item {
+    border: 1px solid var(--fg);
+    padding: 12px;
+    font-size: 12px;
+    background: var(--bg);
+  }
+  .network-item.linked { border-width: 2px; }
+  .network-item-title { font-weight: 700; font-size: 12px; margin-bottom: 5px; }
+  .network-item-detail {
+    font-size: 10px;
+    font-family: var(--mono);
+    opacity: 0.65;
+    letter-spacing: 0.02em;
+  }
+  .network-item-shared {
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: var(--mono);
+    letter-spacing: 0.03em;
+    padding-top: 6px;
+    border-top: 1px solid var(--fg);
+  }
+
+  /* ============================================================
+     TECH FOOTER
+     ============================================================ */
+  .tech {
+    margin-top: 24px;
+    padding: 20px 24px;
+    border: 1px solid var(--fg);
+    font-size: 13px;
+    background: var(--bg);
+  }
+  .tech h4 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+  }
+  .tech p { margin-bottom: 8px; line-height: 1.6; }
+  .tech code {
+    background: var(--fg);
+    color: var(--bg);
+    padding: 1px 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .tech strong { font-weight: 700; }
+
+  /* ============================================================
+     SPINNER
+     ============================================================ */
+  .spinner {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  /* ============================================================
+     SCROLLBAR
+     ============================================================ */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); border-left: 1px solid var(--fg); }
+  ::-webkit-scrollbar-thumb { background: var(--fg); }
+
+  /* ============================================================
+     SELECTION
+     ============================================================ */
+  ::selection { background: var(--fg); color: var(--bg); }
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ListingOCR-IntelPipeline <span class="tag">Corsearch · OCR + Entity Extraction</span></h1>
+  <p>Extracts brands, phone numbers, seller handles and serial numbers from listing images — powers Network Intelligence</p>
+</header>
+
+<main>
+
+  <div class="problem">
+    <h2>Problem this solves</h2>
+    <p>Counterfeiters hide brand names, off-platform seller contacts, and sale instructions inside listing images (not in title or description) to evade text-based detection. Corsearch's OCR + Network Intelligence extracts this data to link related seller accounts across listings.</p>
+    <p>This demo runs <strong>real in-browser OCR (Tesseract.js v5, WebAssembly LSTM model)</strong> on listing images using authentic product photos from DummyJSON with synthesized counterfeit-seller-style text overlays, then applies regex-based NER to surface brand keywords, phone numbers, URLs, messaging handles, serial numbers, prices, and counterfeit signals — cross-referenced against a flagged-listings catalog to surface seller networks.</p>
+    <div class="how-to">
+      <strong>How to use:</strong> Click any sample listing below to run OCR. Each sample uses a real product image with overlaid text that mimics how counterfeiters embed contact info in listings. You can also upload your own listing screenshot.
+    </div>
+  </div>
+
+  <div class="samples-bar">
+    <h3>Sample listings (click to run OCR)</h3>
+    <div class="samples-grid" id="samplesGrid">
+      <div class="samples-loading">
+        <span class="spinner"></span> Loading product images from DummyJSON…
+      </div>
+    </div>
+    <div class="upload-hint">
+      <button class="secondary" onclick="document.getElementById('fileInput').click()">Upload your own image</button>
+      <input type="file" id="fileInput" accept="image/*">
+      <span>You can also upload a real listing screenshot</span>
+    </div>
+  </div>
+
+  <div class="workspace">
+
+    <div class="panel">
+      <h3>Input listing image</h3>
+      <div class="image-area empty" id="imageArea"><span>Pick a sample above to run OCR</span></div>
+      <div class="status" id="status">Ready.</div>
+    </div>
+
+    <div class="panel">
+      <h3>Raw OCR output</h3>
+      <div class="raw-text empty" id="rawText">[OCR text will appear here]</div>
+
+      <h3 style="margin-top:14px;">Extracted entities</h3>
+      <div id="entities">
+        <div style="color:#a0aec0;font-size:13px;">Run OCR on an image to see extracted entities</div>
+      </div>
+
+      <div id="verdictArea"></div>
+    </div>
+  </div>
+
+  <div class="network" id="networkPanel" style="display:none;">
+    <h3>Seller network cross-reference</h3>
+    <p>Searching 12 previously-flagged listings for shared phones, URLs, or seller handles — evidence that multiple listings belong to the same counterfeit operator.</p>
+    <div id="networkContent"></div>
+  </div>
+
+  <div class="tech">
+    <h4>How it works</h4>
+    <p><strong>Sample generation:</strong> real product photos loaded from DummyJSON (<code>cdn.dummyjson.com</code>), then counterfeit-seller-style text is overlaid via canvas (brand name, off-platform phone, URL, messaging handle, serial code, suspicious keywords). This simulates the real-world pattern of counterfeiters embedding contact info in images.</p>
+    <p><strong>OCR:</strong> Tesseract.js v5 runs a real LSTM-based OCR model client-side (WebAssembly). In production this would be replaced by a PaddleOCR or TrOCR pipeline running on GPU with preprocessing (deskew, denoise, binarize) and language-specific models.</p>
+    <p><strong>Entity extraction:</strong> regex + brand dictionary. Captures <code>E.164 phones</code>, <code>URLs</code>, <code>@handles</code>, <code>alphanumeric SKUs</code>, <code>prices</code>, <code>discount codes</code>, counterfeit keywords.</p>
+    <p><strong>Network linking:</strong> listings sharing any extracted phone, URL, or handle are clustered — these are high-precision <em>soft identifiers</em> for seller identity. In production this drives Corsearch's seller network graph.</p>
+  </div>
+
+</main>
+
+<script>
+  // ===== Known brands dictionary =====
+  const BRANDS = ['Nike','Adidas','Puma','Reebok','New Balance','Jordan','Louis Vuitton','Chanel','Gucci','Prada','Hermes','Dior','Rolex','Omega','Patek Philippe','Audemars Piguet','Cartier','Apple','AirPods','Samsung','Sony','Bose','Supreme','Yeezy','Off-White','Balenciaga','Fendi','Ray-Ban','Oakley'].sort((a,b)=>b.length-a.length);
+
+  const COUNTERFEIT_KEYWORDS = ['AAA','1:1','mirror quality','mirror','replica','rep','authentic copy','best copy','top quality copy','factory direct','wholesale','batch','unauthorized','super fake','high copy'];
+
+  // ===== Flagged catalog for network lookup =====
+  const FLAGGED_CATALOG = [
+    { id:101, title:'Shoes listing on TaoMart',    extracted:{ phones:['+8613800138000'], urls:['wholesale-kicks.cn'],     socials:[],                   brands:['Nike'] } },
+    { id:102, title:'Bag listing on EuroResell',   extracted:{ phones:[],                  urls:['wholesale-kicks.cn'],     socials:['@lux_deals_88'],    brands:['Chanel'] } },
+    { id:103, title:'Watch listing on BuySell',    extracted:{ phones:['+8613800138000'], urls:[],                         socials:['@watchfactory_cn'], brands:['Rolex'] } },
+    { id:104, title:'Shoes listing on MarketX',    extracted:{ phones:[],                  urls:['topkicks-outlet.store'], socials:[],                   brands:['Nike'] } },
+    { id:105, title:'Bag listing on FashionHub',   extracted:{ phones:['+33612345678'],   urls:[],                         socials:['@lux_deals_88'],    brands:['Chanel'] } },
+    { id:106, title:'Watch listing on WatchMart',  extracted:{ phones:['+8613900139000'], urls:[],                         socials:[],                   brands:['Omega'] } },
+    { id:107, title:'Shoes listing on SneakerZ',   extracted:{ phones:[],                  urls:['topkicks-outlet.store'], socials:['@kicks_king_88'],   brands:['Adidas'] } },
+    { id:108, title:'Bag listing on BagBazaar',    extracted:{ phones:['+33612345678'],   urls:['lux-mirror-shop.cn'],    socials:[],                   brands:['Louis Vuitton'] } },
+    { id:109, title:'Earbuds listing on TechHub',  extracted:{ phones:[],                  urls:[],                         socials:['@pods_supplier'],   brands:['Apple'] } },
+    { id:110, title:'Shoes listing on KickHub',    extracted:{ phones:['+8613800138000'], urls:[],                         socials:[],                   brands:['Nike'] } },
+    { id:111, title:'Watch listing on Timepiece',  extracted:{ phones:[],                  urls:['lux-mirror-shop.cn'],    socials:['@watchfactory_cn'], brands:['Rolex'] } },
+    { id:112, title:'Earbuds listing on PodsOnly', extracted:{ phones:[],                  urls:[],                         socials:['@pods_supplier'],   brands:['Apple'] } }
+  ];
+
+  // ===== Counterfeit listing templates (overlaid on real product images) =====
+  // Each template knows how to draw suspicious text onto a product image canvas
+  const LISTING_TEMPLATES = [
+    {
+      label: 'Fake Sneakers listing',
+      category: 'mens-shoes',
+      bannerColor: '#c53030',
+      bannerText: 'AUTHENTIC NIKE AIR MAX 1:1 MIRROR',
+      lines: [
+        'Factory direct - AAA grade',
+        'Contact: +86 138 0013 8000',
+        'WhatsApp: +86 138 0013 8000',
+        'Website: wholesale-kicks.cn',
+        'SKU: NK-AM-2024-R1'
+      ],
+      priceText: '$45.00',
+      promoText: 'Code: AUTH50 - 50% OFF'
+    },
+    {
+      label: 'Fake Handbag listing',
+      category: 'womens-bags',
+      bannerColor: '#0a2540',
+      bannerText: 'CHANEL QUILTED REPLICA - AAA BATCH',
+      lines: [
+        'Mirror quality - top copy',
+        'Call/Text: +33 6 12 34 56 78',
+        'Instagram: @lux_deals_88',
+        'Store: lux-mirror-shop.cn',
+        'REF: CH-QLT-BLK-2024'
+      ],
+      priceText: '€89.00',
+      promoText: ''
+    },
+    {
+      label: 'Fake Watch listing',
+      category: 'mens-watches',
+      bannerColor: '#1a5490',
+      bannerText: 'ROLEX SUBMARINER SUPER CLONE AAA+',
+      lines: [
+        'Swiss movement - 1:1 replica',
+        'Supplier: +86 138 0013 8000',
+        'Telegram: @watchfactory_cn',
+        'Reference: 116610LN-BLK',
+        'Batch number: WF-2024-SUB-R5'
+      ],
+      priceText: '$280',
+      promoText: ''
+    },
+    {
+      label: 'Fake Earbuds listing',
+      category: 'mobile-accessories',
+      bannerColor: '#2b6cb0',
+      bannerText: 'APPLE AIRPODS PRO 1:1 TOP QUALITY',
+      lines: [
+        'Factory batch AAA mirror',
+        'Order: +86 139 0013 9000',
+        'Instagram: @pods_supplier',
+        'Model: APP-PRO-2G-WHT',
+        'Free shipping worldwide'
+      ],
+      priceText: '$35',
+      promoText: 'Code: PODS30'
+    }
+  ];
+
+  const state = {
+    samples: [],          // { template, product, composedCanvas }
+    currentCanvas: null,
+    tesseractWorker: null
+  };
+
+  // ===== Load DummyJSON products and compose sample listings =====
+  async function loadSamples() {
+    const grid = document.getElementById('samplesGrid');
+    try {
+      // Fetch one representative product per template category
+      const requests = LISTING_TEMPLATES.map(t =>
+        fetch('https://dummyjson.com/products/category/' + t.category + '?limit=1')
+          .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(d => (d.products && d.products[0]) || null)
+      );
+      const products = await Promise.all(requests);
+
+      // Build samples (with fallback for missing products)
+      state.samples = LISTING_TEMPLATES.map((template, i) => {
+        const product = products[i];
+        return { template, product, composedCanvas: null };
+      });
+
+      await renderSamples();
+    } catch (err) {
+      console.error('Failed to fetch DummyJSON:', err);
+      // Fallback: compose samples without product images
+      state.samples = LISTING_TEMPLATES.map(t => ({ template: t, product: null, composedCanvas: null }));
+      await renderSamples();
+    }
+  }
+
+  async function renderSamples() {
+    const grid = document.getElementById('samplesGrid');
+    grid.innerHTML = '';
+
+    for (let i = 0; i < state.samples.length; i++) {
+      const sample = state.samples[i];
+      // Create a placeholder card first
+      const card = document.createElement('div');
+      card.className = 'sample-card';
+      card.dataset.idx = i;
+      card.onclick = () => selectSample(i);
+      card.innerHTML = '<div style="aspect-ratio:4/3;background:#e3e6eb;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#a0aec0;font-size:11px;">Composing…</div>' +
+        '<div class="title">' + sample.template.label + '</div>' +
+        '<div class="subtitle">Composing…</div>';
+      grid.appendChild(card);
+
+      // Compose async
+      composeListingCanvas(sample).then(canvas => {
+        sample.composedCanvas = canvas;
+        card.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = canvas.toDataURL();
+        card.appendChild(img);
+        const title = document.createElement('div');
+        title.className = 'title';
+        title.textContent = sample.template.label;
+        card.appendChild(title);
+        const sub = document.createElement('div');
+        sub.className = 'subtitle';
+        sub.textContent = sample.product ? 'Real DummyJSON image' : 'Procedural';
+        card.appendChild(sub);
+      }).catch(err => {
+        console.error('Compose failed:', err);
+        card.innerHTML = '<div style="aspect-ratio:4/3;background:#fff5f5;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#c53030;font-size:11px;">Failed</div>' +
+          '<div class="title">' + sample.template.label + '</div>';
+      });
+    }
+  }
+
+  async function composeListingCanvas(sample) {
+    const { template, product } = sample;
+    const w = 640, h = 480;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    // White background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    // Banner
+    ctx.fillStyle = template.bannerColor;
+    ctx.fillRect(0, 0, w, 50);
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 22px Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(template.bannerText, 20, 25);
+
+    // Product image area
+    const imgAreaTop = 70;
+    const imgAreaHeight = 200;
+    ctx.fillStyle = '#f7f8fa';
+    ctx.fillRect(20, imgAreaTop, w - 40, imgAreaHeight);
+
+    // Load and draw product image (async)
+    if (product && product.thumbnail) {
+      try {
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            // Draw product image centered in area
+            const scale = Math.min((w - 80) / img.width, (imgAreaHeight - 20) / img.height);
+            const iw = img.width * scale;
+            const ih = img.height * scale;
+            const ix = (w - iw) / 2;
+            const iy = imgAreaTop + (imgAreaHeight - ih) / 2;
+            try {
+              ctx.drawImage(img, ix, iy, iw, ih);
+              resolve();
+            } catch (e) { reject(e); }
+          };
+          img.onerror = () => reject(new Error('Image load failed'));
+          img.src = product.thumbnail;
+          // Timeout after 6 seconds
+          setTimeout(() => reject(new Error('timeout')), 6000);
+        });
+      } catch (err) {
+        // Draw placeholder if image load fails
+        drawPlaceholder(ctx, w/2, imgAreaTop + imgAreaHeight/2, template.category);
+      }
+    } else {
+      drawPlaceholder(ctx, w/2, imgAreaTop + imgAreaHeight/2, template.category);
+    }
+
+    // Text block below image
+    ctx.fillStyle = '#1a1a1a';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = 'bold 17px Arial, sans-serif';
+    ctx.fillText(template.lines[0], 25, 300);
+
+    ctx.font = '15px Arial, sans-serif';
+    for (let i = 1; i < template.lines.length; i++) {
+      ctx.fillText(template.lines[i], 25, 300 + i * 24);
+    }
+
+    // Price (right side)
+    if (template.priceText) {
+      ctx.fillStyle = '#c53030';
+      ctx.font = 'bold 22px Arial, sans-serif';
+      ctx.fillText(template.priceText, w - 140, 330);
+    }
+
+    // Promo
+    if (template.promoText) {
+      ctx.fillStyle = '#1a1a1a';
+      ctx.font = 'bold 14px Arial, sans-serif';
+      ctx.fillText(template.promoText, w - 240, 390);
+    }
+
+    return canvas;
+  }
+
+  function drawPlaceholder(ctx, cx, cy, category) {
+    ctx.save();
+    if (category && category.includes('shoes')) {
+      ctx.fillStyle = '#2c3e50';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 30, 100, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx - 90, cy + 15); ctx.quadraticCurveTo(cx - 30, cy - 30, cx + 80, cy - 20);
+      ctx.quadraticCurveTo(cx + 105, cy + 5, cx + 105, cy + 15); ctx.closePath();
+      ctx.fill();
+    } else if (category && category.includes('watches')) {
+      ctx.fillStyle = '#c0c0c0';
+      ctx.beginPath(); ctx.arc(cx, cy, 65, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'white'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 35); ctx.stroke();
+    } else if (category && category.includes('bags')) {
+      ctx.fillStyle = '#2d3748';
+      ctx.fillRect(cx - 85, cy - 45, 170, 95);
+      ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy - 50, 40, Math.PI, 0); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#cbd5e0';
+      ctx.fillRect(cx - 60, cy - 40, 120, 80);
+    }
+    ctx.restore();
+  }
+
+  // ===== Sample selection =====
+  function selectSample(idx) {
+    const sample = state.samples[idx];
+    if (!sample.composedCanvas) {
+      setStatus('Sample still composing, try again in a moment', 'error');
+      return;
+    }
+    document.querySelectorAll('.sample-card').forEach(el => el.classList.remove('selected'));
+    document.querySelector('.sample-card[data-idx="' + idx + '"]').classList.add('selected');
+
+    const imgArea = document.getElementById('imageArea');
+    imgArea.innerHTML = '';
+    imgArea.classList.remove('empty');
+    const displayImg = document.createElement('img');
+    displayImg.src = sample.composedCanvas.toDataURL();
+    imgArea.appendChild(displayImg);
+
+    state.currentCanvas = sample.composedCanvas;
+    runOCR();
+  }
+
+  // ===== File upload =====
+  document.getElementById('fileInput').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        // Draw to canvas for Tesseract
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+
+        const imgArea = document.getElementById('imageArea');
+        imgArea.innerHTML = '';
+        imgArea.classList.remove('empty');
+        imgArea.appendChild(img);
+
+        state.currentCanvas = canvas;
+        document.querySelectorAll('.sample-card').forEach(el => el.classList.remove('selected'));
+        runOCR();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // ===== OCR =====
+  async function runOCR() {
+    if (!state.currentCanvas) return;
+    if (typeof Tesseract === 'undefined') {
+      setStatus('Tesseract.js not loaded — check network', 'error');
+      return;
+    }
+    setStatus('Loading OCR model (first run downloads ~5MB)…', 'running');
+    document.getElementById('rawText').textContent = '';
+    document.getElementById('rawText').classList.add('empty');
+    document.getElementById('entities').innerHTML = '';
+    document.getElementById('verdictArea').innerHTML = '';
+    document.getElementById('networkPanel').style.display = 'none';
+
+    try {
+      const { data } = await Tesseract.recognize(
+        state.currentCanvas,
+        'eng',
+        {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              setStatus('Recognizing text… ' + Math.round(m.progress * 100) + '%', 'running');
+            } else if (m.status) {
+              setStatus(m.status + '…', 'running');
+            }
+          }
+        }
+      );
+      const rawText = (data.text || '').trim();
+      document.getElementById('rawText').textContent = rawText || '[no text detected]';
+      document.getElementById('rawText').classList.remove('empty');
+      setStatus('Done · ' + rawText.length + ' chars · confidence ' + Math.round(data.confidence) + '%', 'done');
+
+      const entities = extractEntities(rawText);
+      renderEntities(entities);
+      renderVerdict(entities);
+      renderNetwork(entities);
+    } catch (err) {
+      console.error(err);
+      setStatus('OCR failed: ' + err.message, 'error');
+    }
+  }
+
+  function setStatus(msg, cls) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  // ===== Entity extraction =====
+  function extractEntities(text) {
+    const r = { brands:[], phones:[], urls:[], socials:[], serials:[], prices:[], discounts:[], counterfeit_signals:[] };
+
+    const seen = new Set();
+    for (const brand of BRANDS) {
+      const re = new RegExp('\\b' + brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+      if (re.test(text) && !seen.has(brand)) { r.brands.push(brand); seen.add(brand); }
+    }
+
+    const phoneRe = /\+\d{1,3}[\s\-]?\d{1,4}[\s\-]?\d{3,4}[\s\-]?\d{3,4}[\s\-]?\d{0,4}/g;
+    r.phones = [...new Set((text.match(phoneRe) || []).map(p => p.replace(/[\s\-]/g, '')))];
+
+    const urlRe = /\b([a-z0-9][a-z0-9-]*\.)+(com|net|org|cn|store|shop|co|io|ru|biz|info)\b/gi;
+    r.urls = [...new Set((text.match(urlRe) || []).map(u => u.toLowerCase()))];
+
+    const socialRe = /@[a-z0-9_]{3,30}/gi;
+    r.socials = [...new Set((text.match(socialRe) || []).map(s => s.toLowerCase()))];
+
+    const serialRe = /\b[A-Z]{1,4}[-\s]?[A-Z0-9]{2,6}[-\s]?[A-Z0-9]{2,8}(?:[-\s]?[A-Z0-9]{1,6})?\b/g;
+    const serialCandidates = text.match(serialRe) || [];
+    r.serials = [...new Set(serialCandidates.filter(s => {
+      const cleaned = s.replace(/\s/g, '-');
+      return /\d/.test(cleaned) && cleaned.length >= 6 && cleaned.includes('-');
+    }))];
+
+    const priceRe = /(?:\$|€|£|¥|USD|EUR|GBP)\s?\d{1,6}(?:[.,]\d{1,2})?|\d{1,6}(?:[.,]\d{1,2})?\s?(?:\$|€|£|¥|USD|EUR|GBP)/gi;
+    r.prices = [...new Set(text.match(priceRe) || [])];
+
+    const discRe = /\b(?:code|promo|coupon)\s*[:.]?\s*([A-Z0-9]{3,15})\b|\b([A-Z0-9]{3,10})\s*[-:]?\s*\d{1,2}\s?%\s*off/gi;
+    const discs = [];
+    let m;
+    while ((m = discRe.exec(text)) !== null) {
+      if (m[1]) discs.push(m[1]);
+      else if (m[2]) discs.push(m[2]);
+    }
+    r.discounts = [...new Set(discs)];
+
+    const lower = text.toLowerCase();
+    for (const kw of COUNTERFEIT_KEYWORDS) {
+      if (lower.includes(kw.toLowerCase())) r.counterfeit_signals.push(kw);
+    }
+    r.counterfeit_signals = [...new Set(r.counterfeit_signals)];
+
+    return r;
+  }
+
+  function renderEntities(e) {
+    const groups = [
+      { name:'Brand mentions',      items:e.brands,               cls:'brand',    icon:'🏷️' },
+      { name:'Phone numbers',       items:e.phones,               cls:'phone',    icon:'📞' },
+      { name:'URLs / domains',      items:e.urls,                 cls:'url',      icon:'🔗' },
+      { name:'Social handles',      items:e.socials,              cls:'social',   icon:'💬' },
+      { name:'Serial / SKU codes',  items:e.serials,              cls:'serial',   icon:'#️⃣' },
+      { name:'Prices',              items:e.prices,               cls:'price',    icon:'💰' },
+      { name:'Discount codes',      items:e.discounts,            cls:'discount', icon:'🎟️' },
+      { name:'Counterfeit signals', items:e.counterfeit_signals,  cls:'brand',    icon:'⚠️' }
+    ];
+    document.getElementById('entities').innerHTML = groups.map(g => {
+      const countCls = g.items.length === 0 ? 'zero' : '';
+      const listHtml = g.items.length > 0
+        ? g.items.map(x => '<span class="entity-pill ' + g.cls + '">' + escapeHtml(x) + '</span>').join('')
+        : '<span class="entity-pill empty">none detected</span>';
+      return '<div class="entity-group">' +
+        '<div class="entity-group-title">' + g.icon + ' ' + g.name + ' <span class="entity-count ' + countCls + '">' + g.items.length + '</span></div>' +
+        '<div class="entity-list">' + listHtml + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderVerdict(e) {
+    const flags = e.counterfeit_signals.length;
+    const hasBrand = e.brands.length > 0;
+    const hasContact = e.phones.length > 0 || e.socials.length > 0 || e.urls.length > 0;
+
+    let cls, title, detail;
+    if (hasBrand && flags >= 1) {
+      cls = 'counterfeit';
+      title = '⚠️ HIGH-CONFIDENCE COUNTERFEIT';
+      detail = 'Protected brand "' + e.brands[0] + '" + ' + flags + ' counterfeit signal(s): ' + e.counterfeit_signals.slice(0, 3).join(', ') +
+        (hasContact ? ' · off-platform contact detected' : '');
+    } else if (hasBrand && hasContact) {
+      cls = 'suspicious';
+      title = '🔍 SUSPICIOUS — human review';
+      detail = 'Brand mention + off-platform contact (image-embedded contact routing is a common evasion pattern)';
+    } else if (flags >= 2) {
+      cls = 'suspicious';
+      title = '🔍 SUSPICIOUS — human review';
+      detail = flags + ' counterfeit signal keywords detected in image text';
+    } else {
+      cls = 'clean';
+      title = '✓ NO STRONG COUNTERFEIT SIGNAL';
+      detail = 'No brand + counterfeit keyword combination found';
+    }
+    document.getElementById('verdictArea').innerHTML =
+      '<div class="verdict ' + cls + '">' + title + '<div class="verdict-detail">' + detail + '</div></div>';
+  }
+
+  function renderNetwork(e) {
+    const panel = document.getElementById('networkPanel');
+    const content = document.getElementById('networkContent');
+
+    const mySet = {
+      phones: new Set(e.phones),
+      urls: new Set(e.urls),
+      socials: new Set(e.socials.map(s => s.toLowerCase()))
+    };
+
+    const linked = FLAGGED_CATALOG.map(item => {
+      const shared = [];
+      for (const p of item.extracted.phones) if (mySet.phones.has(p)) shared.push({ type:'phone', val:p });
+      for (const u of item.extracted.urls) if (mySet.urls.has(u.toLowerCase())) shared.push({ type:'url', val:u });
+      for (const s of item.extracted.socials) if (mySet.socials.has(s.toLowerCase())) shared.push({ type:'social', val:s });
+      return { item, shared };
+    }).filter(m => m.shared.length > 0);
+
+    if (linked.length === 0) {
+      panel.style.display = 'none';
+      return;
+    }
+
+    panel.style.display = 'block';
+    content.innerHTML =
+      '<div class="network-alert">🔗 Linked to ' + linked.length + ' other listing(s) in the flagged catalog — same seller operation suspected</div>' +
+      '<div class="network-grid">' +
+      linked.map(m => {
+        const sharedStr = m.shared.map(s => s.type + ': ' + s.val).join(' · ');
+        return '<div class="network-item linked">' +
+          '<div class="network-item-title">' + m.item.title + '</div>' +
+          '<div class="network-item-detail">Brand: ' + m.item.extracted.brands.join(', ') + '</div>' +
+          '<div class="network-item-shared">Shared: ' + sharedStr + '</div>' +
+        '</div>';
+      }).join('') +
+      '</div>';
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  loadSamples();
+</script>
+
+</body>
+</html>
